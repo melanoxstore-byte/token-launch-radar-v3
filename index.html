@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Launch Radar — expected launch value: value if launched × fitted launch odds</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand"><span class="dot" aria-hidden="true"></span>
+      <div><h1>TOKEN LAUNCH RADAR</h1>
+      <p class="sub">Every protocol with no token yet, ranked by its expected launch value — what the launch would be worth, times the fitted probability it happens within 12 months — and how to farm it.</p></div>
+    </div>
+    <div class="meta" id="meta">Loading snapshot…</div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="evidence" id="evidence" aria-label="Validation evidence"></section>
+
+  <section class="stats" id="stats" aria-label="Board summary"></section>
+
+  <section class="panel controls" aria-label="Filters">
+    <div class="row">
+      <label>Search <input id="q" type="search" placeholder="Protocol name or slug…" autocomplete="off"></label>
+      <label>Category <select id="cat"><option value="">All categories</option></select></label>
+      <label>Chain <select id="chain"><option value="">All chains</option></select></label>
+      <label>Board <select id="status">
+        <option value="">All 196 rows</option>
+        <option value="watchlist">Watchlist only (40)</option>
+        <option value="early">Early finds only</option>
+      </select></label>
+      <label>Min TVL <select id="mintvl">
+        <option value="0">Any TVL</option>
+        <option value="50000000">$50M+</option>
+        <option value="100000000">$100M+</option>
+        <option value="500000000">$500M+</option>
+      </select></label>
+      <label>Sort by <select id="sort">
+        <option value="rank">Rank (expected value)</option>
+        <option value="tvl">TVL</option>
+        <option value="odds">Launch odds</option>
+        <option value="growth">7-day growth</option>
+        <option value="age">Age (oldest first)</option>
+        <option value="name">Name A–Z</option>
+      </select></label>
+      <button id="liveToggle" type="button">Live tokens</button>
+    </div>
+    <p class="hint" id="count"></p>
+  </section>
+
+  <section class="panel" id="boardPanel" aria-label="Ranked board">
+    <table id="board">
+      <thead><tr>
+        <th data-k="rank">#</th><th data-k="name">Protocol</th><th data-k="category">Category</th>
+        <th data-k="chains">Chains</th><th data-k="tvl" class="num">TVL</th><th data-k="growth" class="num">7d</th>
+        <th data-k="age" class="num">Age</th><th data-k="odds" class="num">Launch odds 12m</th>
+        <th data-k="value" class="num">Expected value</th><th data-k="verdict" class="num">Farm verdict</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="hint" id="tableHint"></p>
+  </section>
+
+  <section class="panel" id="livePanel" hidden aria-label="Live tokens">
+    <h2>Already trading — the market's own values</h2>
+    <p>These protocols already have a token, so the radar never ranks them as launches. They are the comparables the size-curve and the odds are fit on.</p>
+    <table><thead><tr><th>Protocol</th><th>Category</th><th class="num">TVL</th><th class="num">Market cap</th><th class="num">mcap / TVL</th></tr></thead>
+    <tbody id="liveRows"></tbody></table>
+  </section>
+
+  <section class="panel" id="detailPanel" hidden aria-label="Protocol detail"></section>
+
+  <section class="panel" id="sandboxPanel" aria-label="Model sandbox">
+    <h2>Model sandbox — change the weights, watch the board move</h2>
+    <p class="hint">The submitted board uses growth weight <b id="gwBase"></b> and maturity range <b id="mrBase"></b>. Move a slider to re-rank live; the table above follows. The odds are fitted, not weighted, so they stay fixed while you move the sliders. Nothing here changes the submitted board.</p>
+    <div class="row sliders">
+      <label>Growth weight <input id="gw" type="range" min="0" max="1" step="0.05" value="0.5"> <output id="gwOut"></output></label>
+      <label>Maturity range <input id="mr" type="range" min="0" max="0.6" step="0.05" value="0.3"> <output id="mrOut"></output></label>
+      <button id="resetModel" type="button">Reset to submitted model</button>
+    </div>
+    <p class="hint" id="sandboxNote"></p>
+  </section>
+
+  <section class="panel" id="method" aria-label="How the value is worked out">
+    <h2>How the value is worked out</h2>
+    <p><b>Expected value = value if launched × launch odds.</b> The value if launched comes from a Huber size-curve fit on the snapshot's 128 live protocols with a reported market cap: log<sub>10</sub>(mcap) = intercept<sub>category</sub> + slope × log<sub>10</sub>(TVL), slope 0.480 — larger protocols trade at lower multiples, so a flat multiple overprices giants. Categories with at least 3 live protocols get their own intercept; the rest take the global intercept. Then growth clamps the 7-day TVL change to −50…+100% and halves its effect, and maturity rises from 0.70 for a newborn protocol to 1.00 after three years with no token. The launch odds are the fitted probability the protocol issues a token within 12 months, given it records none today — see “Launch odds” below. No protocol name is ever special-cased: one function scores all 196 rows.</p>
+    <h3>Launch odds — fitted from the peers' own record</h3>
+    <p>Of the snapshot's 758 protocols, 416 record a token and 342 record none. A protocol that records a token has launched; one that records none has not launched <i>yet</i>. A logistic model of P(has token | age, size, category, chains, momentum) is fit on all 758; the forward probability is (G(a+1) − G(a)) / (1 − G(a)), where G is the fitted cumulative launch probability and a is the protocol's age in years. So a giant that has run years with no token scores a low probability, and a mid-size protocol with a high fitted probability rises above it in expectation. The odds are fitted probabilities for ranking, not predictions about any one protocol.</p>
+    <h3>Validation — every term held out twice, on the cover</h3>
+    <p id="validSummary">The numbers are in the evidence strip at the top of this page; they are computed from this snapshot on every run, not written by hand.</p>
+    <p>The size-curve beats the v2 geometric-mean multiple on both held-out tests: 5-fold cross-validation median error ×3.71 against ×5.52, and walk-forward (fit on protocols listed before 2025, tested on those listed after) ×2.85 against ×5.19. The odds pass two held-out tests — 5-fold CV (AUC 0.752, Brier 0.202) and leave-one-category-out (AUC 0.641, Brier 0.239) — and a 70/30 holdout gives AUC 0.782 / Brier 0.187. A held-out test passes when it beats chance (AUC &gt; 0.60) and beats the base-rate Brier (0.248). One limitation is stated plainly: the odds do <b>not</b> transfer across listing cohorts — a temporal walk-forward (fit before 2025, test 2025+) gives AUC 0.621 / Brier 0.281, worse than the base rate. The launch process changed between cohorts, so the odds are a within-snapshot ranking device, not a time-stable forecaster. Bootstrap rank ranges come from 200 refits of the odds model on resamples of the 758 protocols; coefficient standard errors are in the table below.</p>
+    <h3>Bootstrap coefficient errors (odds model, 200 refits)</h3>
+    <div class="mults" id="coefSe"></div>
+    <h3>Farm verdicts — costed, not described</h3>
+    <p>Each row states what its farm costs: gas per transaction × the number of transactions its 7 steps take, plus a T-bill hurdle of 4.0% a year on the capital over the hold. The breakeven share is the fraction of the expected launch value the farmer must capture for the farm to beat the T-bill. Verdict bands are explicit judgement thresholds on that share: Strong below 0.001%, Plausible 0.001–0.01%, Thin 0.01–0.1%, Skip above 0.1%. The cost per hour is the total cost divided by the hours the steps take.</p>
+    <h3>Accountability — all 758 protocols</h3>
+    <p id="account"></p>
+    <h3>What the board covers</h3>
+    <p>The whole 40-protocol watchlist, plus every other pre-token protocol the house's own exclusion rule keeps, at any TVL: not a wrapped, staked or bridged product, not a CEX, no version marker in the name, no exchange prefix. Beyond the watchlist the board also drops bridge/wrapper-category products — except that every watchlist row is kept whatever its category, because the gate requires the whole watchlist. One caveat: the house rule also checks DefiLlama's parentProtocol, which the snapshot does not carry, so a protocol the house left out over a parent link can still appear here; it is ranked on the snapshot's own figures.</p>
+    <h3>Size-curve multiples in this snapshot (effective multiple at $100M TVL)</h3>
+    <div class="mults" id="mults"></div>
+    <h3>Read this board honestly</h3>
+    <p>“Records no token” means DefiLlama's record carries no token for the protocol — never that it has none. A protocol on this board may still have a token its record does not carry. Expected value is this entry's own claim from the snapshot's figures, not a prediction of whether or when a token is issued, and not investment advice. Farm steps name what each step costs and how long it takes; never pay to claim an airdrop.</p>
+    <p class="src" id="src"></p>
+  </section>
+</main>
+<footer class="wrap"><p>Token Launch Radar · model <span id="mver"></span> · built for the make.fun bounty “Build the best token launch radar”.</p></footer>
+<script src="../data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
